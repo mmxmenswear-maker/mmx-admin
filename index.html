@@ -47,6 +47,7 @@ td{border-bottom-color:#303036!important}
 .err{color:#f19a9a;font-size:12px;min-height:18px}
 .vchip{display:inline-flex;align-items:center;gap:6px;margin:3px 0 3px 10px;font-size:11px;color:var(--muted)}
 .vchip input{width:68px;padding:6px 8px;border-radius:7px;font-size:11px;direction:ltr;text-align:left}
+.edsec{margin-bottom:10px}.edsec summary{cursor:pointer;font-weight:600;font-size:13px}.edrow{border-top:1px solid #303036;padding:12px 0}.edimg{width:90px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #303036;background:#555}
 pre.sql{background:#09090b;border:1px solid #303036;border-radius:10px;padding:12px;font-size:11px;direction:ltr;text-align:left;overflow:auto;white-space:pre;user-select:all}
 .bad{color:#f19a9a}.good{color:#86c79a}
 </style>
@@ -91,7 +92,7 @@ pre.sql{background:#09090b;border:1px solid #303036;border-radius:10px;padding:1
 <form id="productForm"><input type="hidden" id="pId"><div class="fieldgrid">
  <div class="field"><label>اسم المنتج بالعربي</label><input id="pAr" required></div>
  <div class="field"><label>اسم المنتج بالإنجليزي</label><input id="pEn" required></div>
- <div class="field"><label>التصنيف</label><select id="pCategory"></select></div>
+ <div class="field"><label>التصنيف (اختار أو اكتب جديد)</label><input id="pCategory" list="catList" required><datalist id="catList"></datalist></div>
  <div class="field"><label>اللون</label><input id="pColor"></div>
  <div class="field"><label>السعر بالجنيه</label><input id="pPrice" type="number" min="0" step="1" required></div>
  <div class="field"><label>السعر قبل الخصم (اختياري)</label><input id="pOldPrice" type="number" min="0" step="1"></div>
@@ -122,8 +123,8 @@ discounts:[],content:{hero:'أناقة بلا مبالغة',sub:'ملابس رج
 settings:{name:'MMX Menswear',whatsapp:'+201029725062',currency:'EGP',email:'',address:'ميت غمر — الدقهلية'}};
 let local=loadLocal();
 async function loadSettings(){const{data,error}=await sb.from('mmx_site_settings').select('key,value');if(error)throw new Error('جدول الإعدادات: '+error.message);(data||[]).forEach(r=>{if(r.key in LSEED&&r.key!=='discounts')local[r.key]=Object.assign({},LSEED[r.key],r.value)})}
-async function saveKey(k){const{error}=await sb.from('mmx_site_settings').upsert({key:k,value:local[k],updated_at:new Date().toISOString()},{onConflict:'key'});toast(error?error.message:'اتحفظ في قاعدة البيانات')}
-const dbNote=()=>'<div class="preview-banner"><span>ⓘ</span><div>الإعدادات دي بتتحفظ في قاعدة البيانات، وهتظهر في المتجر أول ما نربط المتجر بيها.</div></div>';
+async function saveKey(k){const{error}=await sb.from('mmx_site_settings').upsert({key:k,value:local[k],updated_at:new Date().toISOString()},{onConflict:'key'});toast(error?error.message:'اتحفظ في قاعدة البيانات');return !error}
+const dbNote=()=>'<div class="preview-banner"><span>ⓘ</span><div>التعديلات بتظهر في المتجر بعد الحفظ وتحديث صفحة المتجر.</div></div>';
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LKEY));return x?Object.assign(structuredClone(LSEED),x):structuredClone(LSEED)}catch(e){return structuredClone(LSEED)}}
 function saveLocal(msg='اتحفظ على المتصفح ده فقط'){try{localStorage.setItem(LKEY,JSON.stringify(local));toast(msg)}catch(e){toast('تعذر الحفظ في المتصفح')}}
 const localNote=()=>'<div class="preview-banner"><span>ⓘ</span><div>الكوبونات محفوظة على المتصفح ده فقط وغير مفعّلة في المتجر، لأن الكوبون لازم يتحقق منه السيرفر قبل ما يتطبق على الطلب.</div></div>';
@@ -191,7 +192,7 @@ return header('أهلاً بيك في MMX','نظرة عامة على متجرك 
 /* ---------- products ---------- */
 const productRow=p=>`<tr data-search="${esc((p.name_ar+' '+p.name_en+' '+p.category).toLowerCase())}"><td><div class="prodcell">${thumb(p)}<div><div class="prodname">${esc(p.name_ar)}</div><div class="sub">${esc(p.name_en)}${p.badge?' · '+esc(p.badge):''}</div></div></div></td><td>${esc(p.category)}</td><td>${egp(p.price)}</td><td>${p.compare_at_price?egp(p.compare_at_price):'—'}</td><td><span class="status ${tot(p)<=8?'warn':''}">${tot(p)}</span></td><td><span class="status ${p.is_active?'':'off'}">${p.is_active?'ظاهر':'مخفي'}</span></td><td><div class="actions"><button class="iconbtn" title="تعديل" onclick="openProduct('${esc(p.id)}')">✎</button><button class="iconbtn" title="${p.is_active?'إخفاء':'إظهار'}" onclick="toggleProduct('${esc(p.id)}')">${p.is_active?'◉':'○'}</button><button class="iconbtn" title="حذف" onclick="deleteProduct('${esc(p.id)}')">×</button></div></td></tr>`;
 async function pProducts(){const d=await loadProducts();
-return header('المنتجات','إضافة وتعديل المنتجات والأسعار والصور والمقاسات.','<button class="btn primary" onclick="openProduct()">＋ إضافة منتج جديد</button>')+
+return header('المنتجات','إضافة وتعديل المنتجات والأسعار والصور والمقاسات.','<div class="toolbar">'+(d.some(p=>/^mmx-0[1-6]$/.test(p.slug))?'':'<button class="btn" id="importBtn" onclick="importStore()">⇩ انقل منتجات المتجر الحالية</button>')+'<button class="btn primary" onclick="openProduct()">＋ إضافة منتج جديد</button></div>')+
 `<section class="card"><div class="toolbar"><input class="search" id="productSearch" placeholder="ابحث باسم المنتج أو التصنيف..." oninput="filterProducts()"><span class="tag">${d.length} منتج</span></div><div class="tablewrap"><table id="productsTable"><thead><tr><th>المنتج</th><th>التصنيف</th><th>السعر</th><th>قبل الخصم</th><th>المخزون</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>${d.length?d.map(productRow).join(''):'<tr><td colspan="7"><div class="empty"><strong>مفيش منتجات لسه</strong><p>اضغط «إضافة منتج جديد» عشان تبدأ.</p></div></td></tr>'}</tbody></table></div></section>`}
 function filterProducts(){const q=($('#productSearch')?.value||'').toLowerCase();document.querySelectorAll('#productsTable tbody tr').forEach(r=>r.style.display=(r.dataset.search||'').includes(q)?'':'none')}
 function openProduct(id=''){const p=prods.find(x=>x.id===id)||{};
@@ -210,10 +211,10 @@ const b=await sb.from('mmx_products').delete().eq('id',id);if(b.error)return toa
 async function saveProduct(p){
 const slug=p.slug||((($('#pEn').value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''))||'p')+'-'+Date.now().toString(36));
 let image_path=p.image_path||null;const f=$('#pFile').files[0];
-if(f){const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const path=`products/${slug}-${Date.now()}.${ext}`;const{error}=await sb.storage.from(BUCKET).upload(path,f,{contentType:f.type});if(error)throw error;image_path=path}
+if(f){const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const path=`products/${slug}-${Date.now()}.${ext}`;image_path=await uploadImage(f,path)}
 const price=Number($('#pPrice').value),cap=$('#pOldPrice').value===''?null:Number($('#pOldPrice').value);
 if(cap!==null&&cap<price)throw new Error('السعر قبل الخصم لازم يكون أكبر من السعر');
-const row={slug,name_ar:$('#pAr').value.trim(),name_en:$('#pEn').value.trim(),category:$('#pCategory').value,color_name:$('#pColor').value.trim(),price,compare_at_price:cap,badge:$('#pBadge').value.trim(),description_ar:$('#pDescAr').value.trim(),description_en:$('#pDescEn').value.trim(),image_path,is_active:$('#pActive').checked};
+const row={slug,name_ar:$('#pAr').value.trim(),name_en:$('#pEn').value.trim(),category:$('#pCategory').value.trim(),color_name:$('#pColor').value.trim(),price,compare_at_price:cap,badge:$('#pBadge').value.trim(),description_ar:$('#pDescAr').value.trim(),description_en:$('#pDescEn').value.trim(),image_path,is_active:$('#pActive').checked};
 let pid=p.id;
 if(pid){const{error}=await sb.from('mmx_products').update(row).eq('id',pid);if(error)throw error}
 else{const{data,error}=await sb.from('mmx_products').insert(row).select('id').single();if(error)throw error;pid=data.id}
@@ -270,14 +271,73 @@ function pDiscounts(){return header('الخصومات والكوبونات','إ�
 <section class="card sectionspace"><div class="cardhead"><div><h3>الكوبونات الحالية</h3></div></div>${local.discounts.length?`<div class="tablewrap"><table><thead><tr><th>الكود</th><th>الخصم</th><th>الحد الأدنى</th><th>الانتهاء</th><th></th></tr></thead><tbody>${local.discounts.map((c,i)=>`<tr><td><strong>${esc(c.code)}</strong></td><td>${c.type==='percent'?c.value+'%':egp(c.value)}</td><td>${egp(c.min)}</td><td>${esc(c.expiry||'بدون')}</td><td><button class="iconbtn" onclick="deleteCoupon(${i})">×</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><div class="big">％</div><strong>مفيش كوبونات مضافة</strong></div>'}</section>`}
 function bindDiscounts(){$('#couponForm').onsubmit=e=>{e.preventDefault();const c={code:$('#cCode').value.trim().toUpperCase(),type:$('#cType').value,value:Number($('#cValue').value),min:Number($('#cMin').value||0),limit:$('#cLimit').value,expiry:$('#cExpiry').value};if(local.discounts.some(x=>x.code===c.code))return toast('الكود موجود بالفعل');local.discounts.push(c);saveLocal('تم إنشاء الكوبون');setView('discounts')}}
 function deleteCoupon(i){local.discounts.splice(i,1);saveLocal('تم حذف الكوبون');setView('discounts')}
-async function pPolicies(){await loadSettings();const P=local.policies;return header('السياسات','مدد الاستبدال والاسترجاع ونصوص الشحن.')+dbNote()+
-`<section class="card"><div class="fieldgrid"><div class="field"><label>مدة طلب الاسترجاع/الاستبدال (يوم)</label><input id="returnDays" type="number" min="1" value="${P.returnDays}"></div><div class="field"><label>مدة الإبلاغ عن العيب (يوم)</label><input id="faultDays" type="number" min="1" value="${P.faultDays}"></div><div class="field full"><label>نص مدة التوصيل الظاهر للعميل</label><textarea id="deliveryPolicy">${esc(P.deliveryText)}</textarea></div></div><div class="notice sectionspace">أي تعديل على السياسة لازم يفضل متوافقًا مع حقوق المستهلك والقواعد القانونية السارية.</div><div class="split sectionspace"><span class="hint"></span><button class="btn primary" onclick="savePolicies()">حفظ السياسات</button></div></section>`}
-function savePolicies(){local.policies={returnDays:Number($('#returnDays').value),faultDays:Number($('#faultDays').value),deliveryText:$('#deliveryPolicy').value.trim()};saveKey('policies')}
-async function pContent(){await loadSettings();const C=local.content;return header('واجهة المتجر والمحتوى','العنوان الرئيسي وشريط الإعلان وروابط التواصل.')+dbNote()+
-`<section class="card"><div class="fieldgrid"><div class="field full"><label>العنوان الرئيسي</label><input id="heroTitle" value="${esc(C.hero)}"></div><div class="field full"><label>الوصف أسفل العنوان</label><textarea id="heroSub">${esc(C.sub)}</textarea></div><div class="field full"><label>شريط الإعلان</label><input id="announcement" value="${esc(C.announcement)}"></div><div class="field"><label>رابط إنستجرام</label><input id="instagram" type="url" value="${esc(C.instagram)}"></div><div class="field"><label>رابط تيك توك</label><input id="tiktok" type="url" value="${esc(C.tiktok)}"></div></div><div class="split sectionspace"><span class="hint"></span><button class="btn primary" onclick="saveContent()">حفظ</button></div></section>`}
-function saveContent(){local.content={hero:$('#heroTitle').value,sub:$('#heroSub').value,announcement:$('#announcement').value,instagram:$('#instagram').value,tiktok:$('#tiktok').value};saveKey('content')}
+/* ---------- store editor: reads the live store page and edits what is on it ---------- */
+const STORE_URL='../MMX/index.html';
+const SECTIONS={header:'الشريط العلوي',menu:'القائمة الجانبية',home:'الواجهة الرئيسية (أول الصفحة)',ticker:'الشريط المتحرك',story:'قسم LOVE STYLE',collection:'قسم المجموعة',grid:'صورة وسط المنتجات',archive:'عنوان المنتجات',specials:'العروض',looks:'نسّق إطلالتك',perks:'مميزات MMX','shipping-returns':'الشحن والاستبدال والاسترجاع',footer:'أسفل الصفحة'};
+const HIDEABLE=['ticker','story','collection','specials','looks','perks','shipping-returns'];
+let edit=null;
+async function readStore(){const r=await fetch(STORE_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('تعذر فتح صفحة المتجر');const html=await r.text();const doc=new DOMParser().parseFromString(html,'text/html');return{html,doc}}
+function storeFields({html,doc}){let dict={};const m=html.match(/const storeDictionary = (\{[\s\S]*?\n\s*\});/);if(m){try{dict=JSON.parse(m[1])}catch(e){}}
+const texts=new Map(),images=new Map();
+doc.querySelectorAll('[data-edit]').forEach(el=>{const k=el.dataset.edit;if(texts.has(k))return;const t=el.textContent.replace(/\s+/g,' ').trim(),arOnly=el.classList.contains('ar-text');texts.set(k,{key:k,sec:k.split('.')[0],arOnly,en:t,ar:arOnly?t:(dict[t]||t)})});
+doc.querySelectorAll('[data-edit-img]').forEach(el=>images.set(el.dataset.editImg,{key:el.dataset.editImg,sec:el.dataset.editImg.split('.')[0],src:el.getAttribute('src'),alt:el.getAttribute('alt')||''}));
+const gm=html.match(/data-edit-img="grid\.1"/),src=html.match(/<img src="(data:[^"]+)" alt="MMX Editorial Look"/);
+if(gm&&src)images.set('grid.1',{key:'grid.1',sec:'grid',src:src[1],alt:'صورة وسط المنتجات'});
+if(!texts.size)throw new Error('ارفع ملف المتجر الجديد في مستودع MMX الأول، وبعدها حدّث الصفحة دي.');
+return{texts:[...texts.values()],images:[...images.values()]}}
+async function editorData(){await loadSettings();const f=storeFields(await readStore());edit={...f,page:structuredClone(local.content.page||{})};for(const k of['texts','images'])edit.page[k]=edit.page[k]||{};return edit}
+const inputFor=(key,lang,val,label)=>`<div class="field"><label>${label}</label><textarea rows="1" style="min-height:44px" data-t="${esc(key)}" data-l="${lang}" dir="auto">${esc(val)}</textarea></div>`;
+function sectionBlock(sec,open){const P=edit.page,T=edit.texts.filter(t=>t.sec===sec),I=edit.images.filter(i=>i.sec===sec);if(!T.length&&!I.length)return'';
+return `<details class="card edsec" ${open?'open':''}><summary>${SECTIONS[sec]||sec}</summary>
+${HIDEABLE.includes(sec)?`<label class="switchrow sectionspace" style="font-size:12px"><input type="checkbox" data-show="${sec}" style="width:auto" ${(P.hidden||[]).includes(sec)?'':'checked'}> القسم ظاهر في المتجر</label>`:''}
+${I.map(i=>`<div class="edrow switchrow"><img class="edimg" data-prev="${esc(i.key)}" src="${esc(P.images[i.key]?imgUrl(P.images[i.key]):i.src)}" alt=""><div class="field"><label>تغيير الصورة</label><input type="file" accept="image/*" data-img="${esc(i.key)}">${P.images[i.key]?`<button type="button" class="btn" data-reset="${esc(i.key)}">رجّع الصورة الأصلية</button>`:''}</div></div>`).join('')}
+${T.map(t=>{const o=P.texts[t.key]||{};return `<div class="edrow ${t.arOnly?'':'fieldgrid'}">${inputFor(t.key,'ar',o.ar??t.ar,t.arOnly?'نص عربي':'بالعربي')}${t.arOnly?'':inputFor(t.key,'en',o.en??t.en,'بالإنجليزي')}</div>`}).join('')}</details>`}
+const saveBar='<div class="split sectionspace"><span class="hint">امسح النص لو مش عايزه يظهر.</span><button class="btn primary" id="edSave" onclick="saveEditor()">حفظ التعديلات</button></div>';
+async function pPolicies(){await editorData();return header('السياسات','نصوص الشحن والاستبدال والاسترجاع زي ما بتظهر للعميل.')+dbNote()+'<div class="notice" style="margin-bottom:12px">أي تعديل على السياسة لازم يفضل متوافقًا مع قانون حماية المستهلك.</div>'+sectionBlock('shipping-returns',true)+saveBar}
+async function pContent(){const[,P]=await Promise.all([editorData(),loadProducts()]);const C=local.content,looks=edit.page.looks||[];
+const pick=(i,j)=>`<select data-look="${i}"><option value="">— بدون —</option>${P.filter(p=>p.is_active).map(p=>`<option value="${esc(p.id)}" ${looks[i]?.[j]===p.id?'selected':''}>${esc(p.name_ar)}</option>`).join('')}</select>`;
+return header('واجهة المتجر والمحتوى','كل نص وصورة في المتجر. افتح القسم، عدّل، واضغط حفظ.')+dbNote()+
+`<section class="card edsec"><div class="fieldgrid"><div class="field"><label>رابط إنستجرام</label><input id="instagram" type="url" value="${esc(C.instagram)}"></div><div class="field"><label>رابط تيك توك</label><input id="tiktok" type="url" value="${esc(C.tiktok)}"></div><div class="field full"><label>اللوجو (صورة PNG بخلفية شفافة، وبيظهر أبيض)</label><input type="file" accept="image/png" data-img="__logo"></div></div></section>
+<section class="card edsec"><div class="cardhead"><div><h3>منتجات «نسّق إطلالتك»</h3><p>السعر الإجمالي بيتحسب لوحده</p></div></div><div class="fieldgrid">${[0,1].map(i=>`<div class="field"><label>الإطلالة ${i+1}</label>${pick(i,0)}${pick(i,1)}${pick(i,2)}</div>`).join('')}</div></section>`+
+Object.keys(SECTIONS).map(s=>sectionBlock(s,false)).join('')+saveBar}
+function bindEditor(){document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>{const k=b.dataset.reset;delete edit.page.images[k];const i=edit.images.find(x=>x.key===k);document.querySelector(`[data-prev="${k}"]`).src=i.src;b.remove();toast('اضغط حفظ علشان ترجع في المتجر')})}
+async function saveEditor(){const btn=$('#edSave');btn.disabled=true;try{const P=edit.page;
+const norm=v=>v.replace(/\s+/g,' ').trim();
+for(const t of edit.texts){const els=[...document.querySelectorAll(`[data-t="${t.key}"]`)];if(!els.length)continue;const o={};els.forEach(el=>{const v=norm(el.value);if(v!==t[el.dataset.l])o[el.dataset.l]=v});
+if(t.arOnly&&'ar'in o)o.en=o.ar;
+if(Object.keys(o).length)P.texts[t.key]=o;else delete P.texts[t.key]}
+for(const inp of document.querySelectorAll('[data-img]')){const f=inp.files[0];if(!f)continue;const k=inp.dataset.img;const path=await uploadImage(f,`site/${k.replace(/[^a-z0-9]/gi,'-')}-${Date.now()}`,true);if(k==='__logo')P.logo=path;else P.images[k]=path}
+const boxes=[...document.querySelectorAll('[data-show]')];if(boxes.length){const hidden=new Set(P.hidden||[]);boxes.forEach(b=>b.checked?hidden.delete(b.dataset.show):hidden.add(b.dataset.show));P.hidden=[...hidden]}
+if(document.querySelector('[data-look]'))P.looks=[0,1].map(i=>[...document.querySelectorAll(`[data-look="${i}"]`)].map(x=>x.value).filter(Boolean));
+local.content={...local.content,page:P};if($('#instagram')){local.content.instagram=$('#instagram').value.trim();local.content.tiktok=$('#tiktok').value.trim()}
+await saveKey('content')}catch(e){toast('خطأ: '+(e.message||e))}btn.disabled=false}
+/* shrink phone photos before uploading */
+async function uploadImage(file,path,exact){let body=file,ext=(file.name?.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+try{const bmp=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bmp.width,bmp.height));if(k<1||file.size>600000){const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const type=file.type==='image/png'?'image/png':'image/jpeg';const out=await new Promise(r=>c.toBlob(r,type,.85));if(out){body=out;ext=type==='image/png'?'png':'jpg'}}}catch(e){}
+const full=exact?`${path}.${ext}`:path;const{error}=await sb.storage.from(BUCKET).upload(full,body,{contentType:body.type||file.type});if(error)throw error;return full}
+/* one-time move of the six pieces shown in the store into the database */
+const SEED=[['mmx-01','Wool Trench Coat','معطف ترينش صوف أسود','Outerwear',8900,10500,14,'SIGNATURE','Obsidian Black','trench','Double-breasted architectural menswear trench tailored from heavyweight Italian virgin wool with structured shoulders.'],
+['mmx-02','Boxy Hoodie 520GSM','هودي قطني ثقيل أبيض','Hoodies & Knit',3400,null,28,'BESTSELLER','Alabaster White','hoodie','Drop-shoulder boxy silhouette knitted from 520gsm combed organic Egyptian cotton with double-lined hood.'],
+['mmx-03','Pleated Wool Trousers','بنطلون صوف بليسيه رمادي','Trousers',4200,null,19,'NEW','Charcoal Gray','trousers','Relaxed wide-tapered tailored trousers with deep double front pleats and concealed horn button closure.'],
+['mmx-04','Matte Calfskin Jacket','جاكيت جلد إيطالي مطفي','Outerwear',12500,14200,7,'LIMITED','Matte Graphite','leather','Full-grain matte calfskin leather blouson featuring minimal tonal hardware and cupro satin lining.'],
+['mmx-05','Cashmere Turtleneck','بلوفر كشمير ياقة عالية','Hoodies & Knit',5600,null,11,'NEW','Heather Slate','turtleneck','Fine-gauge pure cashmere knit in heather slate gray—engineered for effortless layering beneath tailored coats.'],
+['mmx-06','Monochrome Sneakers','سنيكرز جلدي أحادي اللون','Sneakers',6300,null,16,'ARCHIVE','Black / Chalk','sneakers','Low-profile architectural sneakers crafted in tumbled monochrome calfskin over a sculpted Vibram cup sole.']];
+async function importStore(){if(!confirm('هننقل الـ6 منتجات اللي في المتجر للوحة علشان تعدّلها أو تحذفها. الكميات تقديرية، راجعها بعد النقل. نكمل؟'))return;const btn=$('#importBtn');btn.disabled=true;
+try{const{html}=await readStore();const ids={};
+for(const[slug,en,ar,cat,price,old,stock,badge,color,img,desc]of[...SEED].reverse()){
+const m=html.match(new RegExp('\\b'+img+': "(data:image/[^"]+)"'));if(!m)throw new Error('تعذر قراءة صور المتجر');
+const blob=await(await fetch(m[1])).blob();const image_path=await uploadImage(new File([blob],img+'.'+blob.type.split('/')[1].split('+')[0],{type:blob.type}),'products/'+slug+'-'+Date.now(),true);
+const{data,error}=await sb.from('mmx_products').insert({slug,name_en:en,name_ar:ar,category:cat,price,compare_at_price:old,badge,color_name:color,description_en:desc,image_path,is_active:true}).select('id').single();if(error)throw error;ids[slug]=data.id;
+const sizes=cat==='Sneakers'?['41','42','43','44']:['S','M','L','XL'];
+const v=await sb.from('mmx_product_variants').insert(sizes.map((z,i)=>({product_id:data.id,size_label:z,color_label:'',stock_quantity:Math.floor(stock/4)+(i<stock%4?1:0)})));if(v.error)throw v.error}
+await loadSettings();local.content={...local.content,page:{...(local.content.page||{}),catalogLive:true,looks:[['mmx-01','mmx-03','mmx-06'],['mmx-04','mmx-02','mmx-06']].map(l=>l.map(x=>ids[x]))}};
+if(await saveKey('content'))toast('اتنقلت المنتجات')}catch(e){toast('خطأ: '+(e.message||e))}setView('products')}
+
 async function pSettings(){await loadSettings();const S=local.settings;return header('إعدادات المتجر','البيانات الأساسية والتواصل والعملة.')+dbNote()+
-`<section class="card"><div class="fieldgrid"><div class="field"><label>اسم المتجر</label><input id="storeName" value="${esc(S.name)}"></div><div class="field"><label>رقم واتساب بصيغة دولية</label><input id="storeWhats" value="${esc(S.whatsapp)}"></div><div class="field"><label>البريد الإلكتروني</label><input id="storeEmail" type="email" value="${esc(S.email)}"></div><div class="field"><label>العنوان</label><input id="storeAddress" value="${esc(S.address)}"></div><div class="field"><label>العملة</label><select id="storeCurrency"><option value="EGP">الجنيه المصري (EGP)</option></select></div></div><div class="split sectionspace"><span class="hint"></span><button class="btn primary" onclick="saveSettings()">حفظ الإعدادات</button></div></section>`}
+`<section class="card"><div class="fieldgrid"><div class="field"><label>اسم المتجر</label><input id="storeName" value="${esc(S.name)}"></div><div class="field"><label>رقم واتساب بصيغة دولية</label><input id="storeWhats" value="${esc(S.whatsapp)}"></div><div class="field"><label>البريد الإلكتروني</label><input id="storeEmail" type="email" value="${esc(S.email)}"></div><div class="field"><label>العنوان</label><input id="storeAddress" value="${esc(S.address)}"></div><div class="field"><label>العملة</label><select id="storeCurrency"><option value="EGP">الجنيه المصري (EGP)</option></select></div></div><div class="split sectionspace"><span class="hint"></span><button class="btn primary" onclick="saveSettings()">حفظ الإعدادات</button></div></section>
+<section class="card sectionspace"><div class="cardhead"><div><h3>تغيير كلمة المرور</h3><p>12 حرف على الأقل، ومتستخدمهاش في أي مكان تاني</p></div></div><div class="fieldgrid"><div class="field"><label>كلمة المرور الجديدة</label><input id="newPass" type="password" autocomplete="new-password"></div><div class="field"><label>اكتبها تاني</label><input id="newPass2" type="password" autocomplete="new-password"></div></div><div class="split sectionspace"><span class="hint">بيتم الخروج من أي جهاز تاني.</span><button class="btn primary" onclick="changePassword()">تغيير</button></div></section>`}
+async function changePassword(){const a=$('#newPass').value;if(a.length<12)return toast('لازم 12 حرف على الأقل');if(a!==$('#newPass2').value)return toast('الكلمتين مش زي بعض');
+const{error}=await sb.auth.updateUser({password:a});if(error)return toast(error.message);await sb.auth.signOut({scope:'others'});$('#newPass').value=$('#newPass2').value='';toast('اتغيرت كلمة المرور')}
 function saveSettings(){local.settings={name:$('#storeName').value,whatsapp:$('#storeWhats').value,email:$('#storeEmail').value,address:$('#storeAddress').value,currency:$('#storeCurrency').value};saveKey('settings')}
 
 /* ---------- team + database ---------- */
@@ -323,14 +383,14 @@ return header('قاعدة البيانات والربط','فحص مباشر لا
 (perm?`<section class="card sectionspace"><h3 style="font-size:14px;margin-top:0">إصلاح الصلاحيات</h3><p class="hint">فيه جدول ناقص أو معندوش صلاحية. انسخ الكود ده والصقه في SQL Editor في Supabase واضغط Run، وبعدها حدّث الصفحة. الكود بيعمل جدول إعدادات الموقع، وبيفعّل الحماية على كل الجداول وبيدّي المالك صلاحية كاملة، وبيسمح للزوار بقراءة المنتجات الظاهرة وأسعار الشحن المحددة وإعدادات الموقع بس. مفيش حاجة من الطلبات أو الموظفين بتتفتح للزوار.</p><pre class="sql">${esc(GRANT_SQL)}</pre></section>`:'')}
 
 const pages={dashboard:pDashboard,products:pProducts,orders:pOrders,inventory:pInventory,customers:pCustomers,shipping:pShipping,payments:pPayments,discounts:pDiscounts,policies:pPolicies,content:pContent,team:pTeam,settings:pSettings,database:pDatabase};
-const binders={orders:bindOrders,payments:bindPayments,discounts:bindDiscounts};
+const binders={content:bindEditor,policies:bindEditor,orders:bindOrders,payments:bindPayments,discounts:bindDiscounts};
 
 /* ---------- wiring ---------- */
 document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 $('#menuOpen').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
 $('#productModalClose').addEventListener('click',closeProduct);
 $('#productModal').addEventListener('click',e=>{if(e.target.id==='productModal')closeProduct()});
-$('#pCategory').innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join('');
+$('#catList').innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join('');
 $('#productForm').addEventListener('submit',async e=>{e.preventDefault();const p=prods.find(x=>x.id===$('#pId').value)||{};$('#pSave').disabled=true;
 try{await saveProduct(p);closeProduct();toast('تم حفظ المنتج');setView('products')}catch(x){toast('خطأ: '+(x.message||x));$('#pSave').disabled=false}});
 $('#logoutBtn').addEventListener('click',async()=>{await sb.auth.signOut();me=null;showLogin()});
